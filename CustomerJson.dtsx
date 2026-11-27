@@ -1,0 +1,253 @@
+<?xml version='1.0' encoding='utf-8'?>
+<DTS:Executable xmlns:DTS="www.microsoft.com/SqlServer/Dts" xmlns:SQLTask="www.microsoft.com/sqlserver/dts/tasks/sqltask" DTS:refId="Package" DTS:CreationName="Microsoft.Package" DTS:ExecutableType="Microsoft.Package" DTS:DTSID="{4E0826BC-4844-5776-8CCF-62B8BFB1183B}" DTS:VersionGUID="{1C18DDC9-9F30-54C6-A470-025AF8A32444}" DTS:ObjectName="CustomerJson" DTS:Description="Extract and validate customer JSON, route rows, and publish a restartable SQL Server batch." DTS:PackageType="5" DTS:ProtectionLevel="0" DTS:LocaleID="1033" DTS:SaveCheckpoints="True" DTS:CheckpointUsage="1" DTS:DelayValidation="True" DTS:CheckpointFileName="C:\CustomerSSIS\work\CustomerJson.chk" DTS:LastModifiedProductVersion="16.0.1000.6">
+  <DTS:Property DTS:Name="PackageFormatVersion">8</DTS:Property>
+  <DTS:ConnectionManagers>
+    <DTS:ConnectionManager DTS:refId="Package.ConnectionManagers[CustomerDatabase]" DTS:CreationName="OLEDB" DTS:DTSID="{2B269D0B-EC1B-5017-A28E-14B85D00AA9E}" DTS:ObjectName="CustomerDatabase" DTS:DelayValidation="True">
+      <DTS:PropertyExpression DTS:Name="ConnectionString">@[$Package::pSqlConnectionString]</DTS:PropertyExpression>
+      <DTS:ObjectData>
+        <DTS:ConnectionManager DTS:ConnectionString="Provider=MSOLEDBSQL19;Data Source=localhost;Initial Catalog=CustomerEtlDemo;Integrated Security=SSPI;Use Encryption for Data=Mandatory;Trust Server Certificate=False;" />
+      </DTS:ObjectData>
+    </DTS:ConnectionManager>
+  </DTS:ConnectionManagers>
+  <DTS:PackageParameters>
+    <DTS:PackageParameter DTS:DataType="8" DTS:ObjectName="pJsonPath" DTS:DTSID="{86E38066-AC3D-5186-8650-E6516A006D9C}" DTS:CreationName="" DTS:Description="Full SQL Server-readable path to the UTF-8 input file.">
+      <DTS:Property DTS:Name="ParameterValue" DTS:DataType="8">C:\CustomerSSIS\customer_data.json</DTS:Property>
+    </DTS:PackageParameter>
+    <DTS:PackageParameter DTS:DataType="8" DTS:ObjectName="pSqlConnectionString" DTS:DTSID="{5B553FD3-99B9-5B49-899F-0C896B30678F}" DTS:CreationName="" DTS:Description="OLE DB connection string using Windows integrated authentication.">
+      <DTS:Property DTS:Name="ParameterValue" DTS:DataType="8">Provider=MSOLEDBSQL19;Data Source=localhost;Initial Catalog=CustomerEtlDemo;Integrated Security=SSPI;Use Encryption for Data=Mandatory;Trust Server Certificate=False;</DTS:Property>
+    </DTS:PackageParameter>
+    <DTS:PackageParameter DTS:DataType="8" DTS:ObjectName="pCheckpointFile" DTS:DTSID="{5A8145CD-01E9-5E05-AE14-65FBC0C7A1D0}" DTS:CreationName="" DTS:Description="Full checkpoint file path on the SSIS host.">
+      <DTS:Property DTS:Name="ParameterValue" DTS:DataType="8">C:\CustomerSSIS\work\CustomerJson.chk</DTS:Property>
+    </DTS:PackageParameter>
+  </DTS:PackageParameters>
+  <DTS:Variables>
+    <DTS:Variable DTS:Namespace="User" DTS:ObjectName="InputJsonPath" DTS:CreationName="" DTS:DTSID="{05F5FCCD-2B1B-5F6B-A40E-1D23ABE8C045}" DTS:EvaluateAsExpression="True" DTS:Expression="@[$Package::pJsonPath]">
+      <DTS:VariableValue DTS:DataType="8">C:\CustomerSSIS\customer_data.json</DTS:VariableValue>
+    </DTS:Variable>
+  </DTS:Variables>
+  <DTS:PropertyExpression DTS:Name="CheckpointFileName">@[$Package::pCheckpointFile]</DTS:PropertyExpression>
+  <DTS:Executables>
+    <DTS:Executable DTS:refId="Package\01 Extract JSON to staging" DTS:CreationName="Microsoft.ExecuteSQLTask" DTS:ExecutableType="Microsoft.ExecuteSQLTask" DTS:DTSID="{9C924E9B-5380-5C0B-B3F5-6F68B1496BEA}" DTS:ObjectName="01 Extract JSON to staging" DTS:Description="Read the file with OPENROWSET and validate records via OPENJSON." DTS:DelayValidation="True" DTS:FailPackageOnFailure="True" DTS:LocaleID="-1">
+      <DTS:Variables />
+      <DTS:ObjectData>
+        <SQLTask:SqlTaskData SQLTask:Connection="{2B269D0B-EC1B-5017-A28E-14B85D00AA9E}" SQLTask:SqlStatementSource="EXEC dbo.StageCustomerJson @JsonPath = ?;" SQLTask:SqlStmtSourceType="DirectInput" SQLTask:BypassPrepare="True" SQLTask:ResultType="ResultSetType_None">
+          <SQLTask:ParameterBinding SQLTask:ParameterName="0" SQLTask:DtsVariableName="User::InputJsonPath" SQLTask:ParameterDirection="Input" SQLTask:DataType="130" SQLTask:ParameterSize="2048" />
+        </SQLTask:SqlTaskData>
+      </DTS:ObjectData>
+    </DTS:Executable>
+    <DTS:Executable DTS:refId="Package\02 Normalize and route customers" DTS:CreationName="Microsoft.Pipeline" DTS:ExecutableType="Microsoft.Pipeline" DTS:DTSID="{7A3B502D-C47B-5658-9860-D9637F6B8A21}" DTS:ObjectName="02 Normalize and route customers" DTS:Description="Normalize identifiers and route the accepted and rejected rows." DTS:DelayValidation="True" DTS:FailPackageOnFailure="True" DTS:LocaleID="-1">
+      <DTS:Variables />
+      <DTS:ObjectData>
+        <pipeline version="1">
+          <components>
+            <component refId="Package\02 Normalize and route customers\Read staged JSON rows" name="Read staged JSON rows" componentClassID="Microsoft.OLEDBSource" description="Reads the routing fields staged from the JSON array." usesDispositions="true" version="7">
+              <properties>
+                <property name="CommandTimeout" dataType="System.Int32">0</property>
+                <property name="OpenRowset" dataType="System.String" />
+                <property name="OpenRowsetVariable" dataType="System.String" />
+                <property name="SqlCommand" dataType="System.String">SELECT SourceRowNumber, RawCustomerId, RawEmail, ValidationError FROM dbo.CustomerInput;</property>
+                <property name="SqlCommandVariable" dataType="System.String" />
+                <property name="DefaultCodePage" dataType="System.Int32">1252</property>
+                <property name="AlwaysUseDefaultCodePage" dataType="System.Boolean">false</property>
+                <property name="ParameterMapping" dataType="System.String" />
+                <property name="AccessMode" dataType="System.Int32" typeConverter="AccessMode">2</property>
+              </properties>
+              <connections>
+                <connection refId="Package\02 Normalize and route customers\Read staged JSON rows.Connections[OleDbConnection]" name="OleDbConnection" connectionManagerID="Package.ConnectionManagers[CustomerDatabase]" connectionManagerRefId="Package.ConnectionManagers[CustomerDatabase]" />
+              </connections>
+              <outputs>
+                <output refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output]" name="OLE DB Source Output">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[SourceRowNumber]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[SourceRowNumber]" name="SourceRowNumber" dataType="i4" externalMetadataColumnId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[SourceRowNumber]" errorOrTruncationOperation="Conversion" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawCustomerId]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawCustomerId]" name="RawCustomerId" dataType="wstr" length="50" externalMetadataColumnId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[RawCustomerId]" errorOrTruncationOperation="Conversion" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawEmail]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawEmail]" name="RawEmail" dataType="wstr" length="254" externalMetadataColumnId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[RawEmail]" errorOrTruncationOperation="Conversion" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[ValidationError]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[ValidationError]" name="ValidationError" dataType="wstr" length="500" externalMetadataColumnId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[ValidationError]" errorOrTruncationOperation="Conversion" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent" />
+                  </outputColumns>
+                  <externalMetadataColumns isUsed="True">
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[SourceRowNumber]" name="SourceRowNumber" dataType="i4" />
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[RawCustomerId]" name="RawCustomerId" dataType="wstr" length="50" />
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[RawEmail]" name="RawEmail" dataType="wstr" length="254" />
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].ExternalColumns[ValidationError]" name="ValidationError" dataType="wstr" length="500" />
+                  </externalMetadataColumns>
+                </output>
+                <output refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Error Output]" name="OLE DB Source Error Output" isErrorOut="true">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Error Output].Columns[ErrorCode]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Error Output].Columns[ErrorCode]" name="ErrorCode" dataType="i4" specialFlags="1" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Error Output].Columns[ErrorColumn]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Error Output].Columns[ErrorColumn]" name="ErrorColumn" dataType="i4" specialFlags="2" />
+                  </outputColumns>
+                  <externalMetadataColumns />
+                </output>
+              </outputs>
+            </component>
+            <component refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email" name="Derived Column - normalize ID and email" componentClassID="Microsoft.DerivedColumn" description="Uppercase customer IDs and lowercase email addresses." usesDispositions="true">
+              <inputs>
+                <input refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Inputs[Derived Column Input]" name="Derived Column Input">
+                  <inputColumns>
+                    <inputColumn refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Inputs[Derived Column Input].Columns[RawCustomerId]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawCustomerId]" cachedDataType="wstr" cachedName="RawCustomerId" cachedLength="50" />
+                    <inputColumn refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Inputs[Derived Column Input].Columns[RawEmail]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawEmail]" cachedDataType="wstr" cachedName="RawEmail" cachedLength="254" />
+                  </inputColumns>
+                  <externalMetadataColumns />
+                </input>
+              </inputs>
+              <outputs>
+                <output refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output]" name="Derived Column Output" synchronousInputId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Inputs[Derived Column Input]" exclusionGroup="1">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output].Columns[NormalizedCustomerId]" lineageId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output].Columns[NormalizedCustomerId]" name="NormalizedCustomerId" dataType="wstr" length="50" errorOrTruncationOperation="Computation" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent">
+                      <properties>
+                        <property name="Expression" dataType="System.String" containsID="true">(DT_WSTR,50)[UPPER]([TRIM](#{Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawCustomerId]}))</property>
+                        <property name="FriendlyExpression" dataType="System.String" containsID="true" expressionType="Notify">(DT_WSTR,50)UPPER(TRIM(RawCustomerId))</property>
+                      </properties>
+                    </outputColumn>
+                    <outputColumn refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output].Columns[NormalizedEmail]" lineageId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output].Columns[NormalizedEmail]" name="NormalizedEmail" dataType="wstr" length="254" errorOrTruncationOperation="Computation" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent">
+                      <properties>
+                        <property name="Expression" dataType="System.String" containsID="true">(DT_WSTR,254)[LOWER]([TRIM](#{Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[RawEmail]}))</property>
+                        <property name="FriendlyExpression" dataType="System.String" containsID="true" expressionType="Notify">(DT_WSTR,254)LOWER(TRIM(RawEmail))</property>
+                      </properties>
+                    </outputColumn>
+                  </outputColumns>
+                  <externalMetadataColumns />
+                </output>
+                <output refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Error Output]" name="Derived Column Error Output" isErrorOut="true" synchronousInputId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Inputs[Derived Column Input]" exclusionGroup="1">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Error Output].Columns[ErrorCode]" lineageId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Error Output].Columns[ErrorCode]" name="ErrorCode" dataType="i4" specialFlags="1" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Error Output].Columns[ErrorColumn]" lineageId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Error Output].Columns[ErrorColumn]" name="ErrorColumn" dataType="i4" specialFlags="2" />
+                  </outputColumns>
+                  <externalMetadataColumns />
+                </output>
+              </outputs>
+            </component>
+            <component refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected" name="Conditional Split - valid or rejected" componentClassID="Microsoft.ConditionalSplit" description="Routes rows by the validation error produced during JSON staging." usesDispositions="true">
+              <inputs>
+                <input refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Inputs[Conditional Split Input]" name="Conditional Split Input">
+                  <inputColumns>
+                    <inputColumn refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Inputs[Conditional Split Input].Columns[ValidationError]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[ValidationError]" cachedDataType="wstr" cachedName="ValidationError" cachedLength="500" />
+                  </inputColumns>
+                  <externalMetadataColumns />
+                </input>
+              </inputs>
+              <outputs>
+                <output refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Valid customers]" name="Valid customers" synchronousInputId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Inputs[Conditional Split Input]" exclusionGroup="1" errorOrTruncationOperation="Computation" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent">
+                  <properties>
+                    <property name="Expression" dataType="System.String" containsID="true">[LEN](#{Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[ValidationError]}) == 0</property>
+                    <property name="FriendlyExpression" dataType="System.String" containsID="true" expressionType="Notify">LEN(ValidationError) == 0</property>
+                    <property name="EvaluationOrder" dataType="System.Int32">0</property>
+                  </properties>
+                  <externalMetadataColumns />
+                </output>
+                <output refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Rejected rows]" name="Rejected rows" synchronousInputId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Inputs[Conditional Split Input]" exclusionGroup="1">
+                  <properties>
+                    <property name="IsDefaultOut" dataType="System.Boolean">true</property>
+                  </properties>
+                  <externalMetadataColumns />
+                </output>
+                <output refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Conditional Split Error Output]" name="Conditional Split Error Output" isErrorOut="true" synchronousInputId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Inputs[Conditional Split Input]" exclusionGroup="1">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Conditional Split Error Output].Columns[ErrorCode]" lineageId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Conditional Split Error Output].Columns[ErrorCode]" name="ErrorCode" dataType="i4" specialFlags="1" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Conditional Split Error Output].Columns[ErrorColumn]" lineageId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Conditional Split Error Output].Columns[ErrorColumn]" name="ErrorColumn" dataType="i4" specialFlags="2" />
+                  </outputColumns>
+                  <externalMetadataColumns />
+                </output>
+              </outputs>
+            </component>
+            <component refId="Package\02 Normalize and route customers\Stage valid customers" name="Stage valid customers" componentClassID="Microsoft.OLEDBDestination" description="Fast loads rows to dbo.CustomerValid." usesDispositions="true" version="4">
+              <properties>
+                <property name="CommandTimeout" dataType="System.Int32">0</property>
+                <property name="OpenRowset" dataType="System.String">[dbo].[CustomerValid]</property>
+                <property name="OpenRowsetVariable" dataType="System.String" />
+                <property name="SqlCommand" dataType="System.String" />
+                <property name="DefaultCodePage" dataType="System.Int32">1252</property>
+                <property name="AlwaysUseDefaultCodePage" dataType="System.Boolean">false</property>
+                <property name="FastLoadKeepIdentity" dataType="System.Boolean">false</property>
+                <property name="FastLoadKeepNulls" dataType="System.Boolean">true</property>
+                <property name="FastLoadOptions" dataType="System.String">TABLOCK,CHECK_CONSTRAINTS</property>
+                <property name="FastLoadMaxInsertCommitSize" dataType="System.Int32">0</property>
+                <property name="AccessMode" dataType="System.Int32" typeConverter="AccessMode">3</property>
+              </properties>
+              <connections>
+                <connection refId="Package\02 Normalize and route customers\Stage valid customers.Connections[OleDbConnection]" name="OleDbConnection" connectionManagerID="Package.ConnectionManagers[CustomerDatabase]" connectionManagerRefId="Package.ConnectionManagers[CustomerDatabase]" />
+              </connections>
+              <inputs>
+                <input refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input]" name="OLE DB Destination Input" errorOrTruncationOperation="Insert" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent" hasSideEffects="true">
+                  <inputColumns>
+                    <inputColumn refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].Columns[SourceRowNumber]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[SourceRowNumber]" cachedDataType="i4" cachedName="SourceRowNumber" externalMetadataColumnId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].ExternalColumns[SourceRowNumber]" />
+                    <inputColumn refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].Columns[NormalizedCustomerId]" lineageId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output].Columns[NormalizedCustomerId]" cachedDataType="wstr" cachedName="NormalizedCustomerId" cachedLength="50" externalMetadataColumnId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].ExternalColumns[NormalizedCustomerId]" />
+                    <inputColumn refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].Columns[NormalizedEmail]" lineageId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output].Columns[NormalizedEmail]" cachedDataType="wstr" cachedName="NormalizedEmail" cachedLength="254" externalMetadataColumnId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].ExternalColumns[NormalizedEmail]" />
+                  </inputColumns>
+                  <externalMetadataColumns isUsed="True">
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].ExternalColumns[SourceRowNumber]" name="SourceRowNumber" dataType="i4" />
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].ExternalColumns[NormalizedCustomerId]" name="NormalizedCustomerId" dataType="wstr" length="50" />
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input].ExternalColumns[NormalizedEmail]" name="NormalizedEmail" dataType="wstr" length="254" />
+                  </externalMetadataColumns>
+                </input>
+              </inputs>
+              <outputs>
+                <output refId="Package\02 Normalize and route customers\Stage valid customers.Outputs[OLE DB Destination Error Output]" name="OLE DB Destination Error Output" isErrorOut="true" synchronousInputId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input]" exclusionGroup="1">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Stage valid customers.Outputs[OLE DB Destination Error Output].Columns[ErrorCode]" lineageId="Package\02 Normalize and route customers\Stage valid customers.Outputs[OLE DB Destination Error Output].Columns[ErrorCode]" name="ErrorCode" dataType="i4" specialFlags="1" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Stage valid customers.Outputs[OLE DB Destination Error Output].Columns[ErrorColumn]" lineageId="Package\02 Normalize and route customers\Stage valid customers.Outputs[OLE DB Destination Error Output].Columns[ErrorColumn]" name="ErrorColumn" dataType="i4" specialFlags="2" />
+                  </outputColumns>
+                  <externalMetadataColumns />
+                </output>
+              </outputs>
+            </component>
+            <component refId="Package\02 Normalize and route customers\Stage rejected rows" name="Stage rejected rows" componentClassID="Microsoft.OLEDBDestination" description="Fast loads rows to dbo.CustomerRejected." usesDispositions="true" version="4">
+              <properties>
+                <property name="CommandTimeout" dataType="System.Int32">0</property>
+                <property name="OpenRowset" dataType="System.String">[dbo].[CustomerRejected]</property>
+                <property name="OpenRowsetVariable" dataType="System.String" />
+                <property name="SqlCommand" dataType="System.String" />
+                <property name="DefaultCodePage" dataType="System.Int32">1252</property>
+                <property name="AlwaysUseDefaultCodePage" dataType="System.Boolean">false</property>
+                <property name="FastLoadKeepIdentity" dataType="System.Boolean">false</property>
+                <property name="FastLoadKeepNulls" dataType="System.Boolean">true</property>
+                <property name="FastLoadOptions" dataType="System.String">TABLOCK,CHECK_CONSTRAINTS</property>
+                <property name="FastLoadMaxInsertCommitSize" dataType="System.Int32">0</property>
+                <property name="AccessMode" dataType="System.Int32" typeConverter="AccessMode">3</property>
+              </properties>
+              <connections>
+                <connection refId="Package\02 Normalize and route customers\Stage rejected rows.Connections[OleDbConnection]" name="OleDbConnection" connectionManagerID="Package.ConnectionManagers[CustomerDatabase]" connectionManagerRefId="Package.ConnectionManagers[CustomerDatabase]" />
+              </connections>
+              <inputs>
+                <input refId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input]" name="OLE DB Destination Input" errorOrTruncationOperation="Insert" errorRowDisposition="FailComponent" truncationRowDisposition="FailComponent" hasSideEffects="true">
+                  <inputColumns>
+                    <inputColumn refId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input].Columns[SourceRowNumber]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[SourceRowNumber]" cachedDataType="i4" cachedName="SourceRowNumber" externalMetadataColumnId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input].ExternalColumns[SourceRowNumber]" />
+                    <inputColumn refId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input].Columns[ValidationError]" lineageId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output].Columns[ValidationError]" cachedDataType="wstr" cachedName="ValidationError" cachedLength="500" externalMetadataColumnId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input].ExternalColumns[ValidationError]" />
+                  </inputColumns>
+                  <externalMetadataColumns isUsed="True">
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input].ExternalColumns[SourceRowNumber]" name="SourceRowNumber" dataType="i4" />
+                    <externalMetadataColumn refId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input].ExternalColumns[ValidationError]" name="ValidationError" dataType="wstr" length="500" />
+                  </externalMetadataColumns>
+                </input>
+              </inputs>
+              <outputs>
+                <output refId="Package\02 Normalize and route customers\Stage rejected rows.Outputs[OLE DB Destination Error Output]" name="OLE DB Destination Error Output" isErrorOut="true" synchronousInputId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input]" exclusionGroup="1">
+                  <outputColumns>
+                    <outputColumn refId="Package\02 Normalize and route customers\Stage rejected rows.Outputs[OLE DB Destination Error Output].Columns[ErrorCode]" lineageId="Package\02 Normalize and route customers\Stage rejected rows.Outputs[OLE DB Destination Error Output].Columns[ErrorCode]" name="ErrorCode" dataType="i4" specialFlags="1" />
+                    <outputColumn refId="Package\02 Normalize and route customers\Stage rejected rows.Outputs[OLE DB Destination Error Output].Columns[ErrorColumn]" lineageId="Package\02 Normalize and route customers\Stage rejected rows.Outputs[OLE DB Destination Error Output].Columns[ErrorColumn]" name="ErrorColumn" dataType="i4" specialFlags="2" />
+                  </outputColumns>
+                  <externalMetadataColumns />
+                </output>
+              </outputs>
+            </component>
+          </components>
+          <paths>
+            <path refId="Package\02 Normalize and route customers.Paths[Staged JSON rows]" name="Staged JSON rows" startId="Package\02 Normalize and route customers\Read staged JSON rows.Outputs[OLE DB Source Output]" endId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Inputs[Derived Column Input]" />
+            <path refId="Package\02 Normalize and route customers.Paths[Normalized rows]" name="Normalized rows" startId="Package\02 Normalize and route customers\Derived Column - normalize ID and email.Outputs[Derived Column Output]" endId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Inputs[Conditional Split Input]" />
+            <path refId="Package\02 Normalize and route customers.Paths[Valid customers]" name="Valid customers" startId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Valid customers]" endId="Package\02 Normalize and route customers\Stage valid customers.Inputs[OLE DB Destination Input]" />
+            <path refId="Package\02 Normalize and route customers.Paths[Rejected rows]" name="Rejected rows" startId="Package\02 Normalize and route customers\Conditional Split - valid or rejected.Outputs[Rejected rows]" endId="Package\02 Normalize and route customers\Stage rejected rows.Inputs[OLE DB Destination Input]" />
+          </paths>
+        </pipeline>
+      </DTS:ObjectData>
+    </DTS:Executable>
+    <DTS:Executable DTS:refId="Package\03 Publish customers and errors" DTS:CreationName="Microsoft.ExecuteSQLTask" DTS:ExecutableType="Microsoft.ExecuteSQLTask" DTS:DTSID="{B574DD02-48EB-5F61-8947-0C5972658D60}" DTS:ObjectName="03 Publish customers and errors" DTS:Description="Reconcile staging and publish Customers and ErrorLog atomically." DTS:DelayValidation="True" DTS:FailPackageOnFailure="True" DTS:LocaleID="-1">
+      <DTS:Variables />
+      <DTS:ObjectData>
+        <SQLTask:SqlTaskData SQLTask:Connection="{2B269D0B-EC1B-5017-A28E-14B85D00AA9E}" SQLTask:SqlStatementSource="EXEC dbo.PublishCustomerBatch;" SQLTask:SqlStmtSourceType="DirectInput" SQLTask:BypassPrepare="True" SQLTask:ResultType="ResultSetType_None" />
+      </DTS:ObjectData>
+    </DTS:Executable>
+  </DTS:Executables>
+  <DTS:PrecedenceConstraints>
+    <DTS:PrecedenceConstraint DTS:refId="Package.PrecedenceConstraints[Extract succeeded]" DTS:CreationName="" DTS:DTSID="{C11813FC-DE4E-5E19-8136-569F42F3E773}" DTS:ObjectName="Extract succeeded" DTS:From="Package\01 Extract JSON to staging" DTS:To="Package\02 Normalize and route customers" DTS:LogicalAnd="True" DTS:Value="0" DTS:EvalOp="0" />
+    <DTS:PrecedenceConstraint DTS:refId="Package.PrecedenceConstraints[Data Flow succeeded]" DTS:CreationName="" DTS:DTSID="{865176DA-F3E4-5B55-9BA8-33C0D61BE0A4}" DTS:ObjectName="Data Flow succeeded" DTS:From="Package\02 Normalize and route customers" DTS:To="Package\03 Publish customers and errors" DTS:LogicalAnd="True" DTS:Value="0" DTS:EvalOp="0" />
+  </DTS:PrecedenceConstraints>
+</DTS:Executable>
